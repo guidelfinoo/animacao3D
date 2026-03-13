@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Simulação 3D — Montagem do Refrigerador</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --bdr: #f1f5f9;
+  --txt-main: #334155;
+  --txt-dim: #64748b;
+  --blue: #0ea5e9;
+  --blue-hov: #0284c7;
+  --blue-bg: #f0f9ff;
+  --grn: #10b981;
+  --acc: #f59e0b;
+  --fs: 'DM Sans', sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--txt-main);font-family:var(--fs);overflow:hidden}
+#app{display:grid;grid-template-columns:320px 1fr 300px;grid-template-rows:60px 1fr 80px;height:100vh}
+
+/* Topbar */
+#topbar{grid-column:1/-1;background:var(--panel);border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;z-index:10;}
+.tb-logo{font-weight:800;font-size:0.95rem;color:var(--blue-hov);letter-spacing:0.02em;text-transform:uppercase;}
+.tb-sub{font-size:0.75rem;color:var(--txt-dim);margin-top:0.1rem; font-weight: 500;}
+.tb-right{display:flex;gap:0.75rem}
+.tb-btn{background:var(--bg);border:1px solid var(--bdr);color:var(--txt-dim);padding:0.4rem 0.85rem;border-radius:6px;cursor:pointer;font-family:var(--fs);font-size:0.75rem;font-weight:700;transition:all .2s}
+.tb-btn:hover{background:#f8fafc;color:var(--txt-main)}
+.tb-btn.on{background:var(--blue-bg);border-color:#bae6fd;color:var(--blue-hov)}
+
+/* Painéis Laterais */
+#sp, #ip {background:var(--panel);overflow-y:auto;padding:1.5rem;}
+#sp {border-right:1px solid var(--bdr);}
+#ip {border-left:1px solid var(--bdr);}
+.sp-h, .ip-h{font-size:0.75rem;font-weight:800;letter-spacing:0.1em;color:var(--txt-dim);text-transform:uppercase;margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--bdr)}
+
+/* Botões de Etapa */
+.sbtn{width:100%;background:var(--bg);border:1px solid transparent;border-radius:8px;padding:0.85rem;text-align:left;cursor:pointer;margin-bottom:0.5rem;display:grid;grid-template-columns:2.2rem 1fr;align-items:center;gap:0.75rem;transition:all .2s;color:var(--txt-main)}
+.sbtn:hover{background:#f8fafc; border-color:var(--bdr);}
+.sbtn.active{border-color:#bae6fd;background:var(--blue-bg); transform:translateY(-1px)}
+.sbtn.done{opacity:0.6;}
+.sn{width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--bdr);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.85rem;color:var(--txt-dim);background:var(--panel);transition:all .2s}
+.sbtn.active .sn{border-color:var(--blue-hov);background:var(--blue-hov);color:#fff}
+.sbtn.done .sn{background:var(--grn);border-color:var(--grn);color:#fff}
+.si h5{font-size:0.9rem;font-weight:700;color:var(--txt-main);margin-bottom:0.15rem}
+.si p{font-size:0.75rem;color:var(--txt-dim); font-weight: 500;}
+
+/* Área 3D */
+#cw{position:relative;background:radial-gradient(circle at 50% 50%, #ffffff 0%, #e2e8f0 100%); overflow:hidden;}
+#cv{width:100%;height:100%;display:block; cursor:grab;}
+#cv:active{cursor:grabbing;}
+#ovl{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+
+/* Rótulos Dinâmicos */
+.dyn-lbl{
+  position:absolute;
+  background:rgba(255,255,255,0.9);
+  backdrop-filter: blur(4px);
+  padding:0.4rem 0.8rem;
+  border-radius:6px;
+  box-shadow:0 4px 15px rgba(0,0,0,0.06);
+  border:1px solid #cbd5e1;
+  font-size:0.75rem;
+  font-weight:800;
+  color:#334155;
+  pointer-events:none;
+  transform:translate(-50%, -50%);
+  white-space:nowrap;
+  z-index:2;
+  transition: opacity 0.3s;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+#exh{position:absolute;top:1rem;left:50%;transform:translateX(-50%) translateY(-10px);font-size:0.75rem;font-weight:700;color:var(--txt-main);background:rgba(255,255,255,0.95);padding:0.5rem 1.2rem;border-radius:100px;border:1px solid var(--bdr);box-shadow:0 4px 12px rgba(0,0,0,0.05);pointer-events:none;opacity:0;transition:all .4s}
+#exh.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Painel de Informações */
+#det h4{font-size:1.2rem;font-weight:800;color:var(--txt-main);margin-bottom:0.5rem;line-height:1.3}
+#det p{font-size:0.85rem;color:var(--txt-dim);line-height:1.6;margin-bottom:1.5rem; font-weight: 500;}
+.stag{display:inline-block;font-size:0.7rem;font-weight:800;color:var(--blue-hov);background:var(--blue-bg);padding:0.3rem 0.8rem;border-radius:100px;margin-bottom:1rem;text-transform:uppercase; letter-spacing: 0.05em;}
+.wtag{color:#b45309;background:#fef3c7}
+.pl-h{font-size:0.75rem;font-weight:800;color:var(--txt-main);margin-bottom:0.75rem;text-transform:uppercase; letter-spacing: 0.05em;}
+.pi{display:flex;align-items:center;gap:0.75rem;font-size:0.85rem; font-weight: 500; color:var(--txt-main); padding:0.5rem 0; border-bottom:1px solid var(--bdr)}
+.pi:last-child{border:none}
+.pd{width:14px;height:14px;border-radius:4px;flex-shrink:0; box-shadow: 0 1px 3px rgba(0,0,0,0.15); border:1px solid rgba(0,0,0,0.05);}
+.hb{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:1rem;font-size:0.75rem;color:var(--txt-dim);line-height:1.6;margin-top:2rem; font-weight: 500;}
+.hb strong{color:var(--txt-main); font-weight: 800;}
+
+/* Controles */
+#ctrl{grid-column:1/-1;background:var(--panel);border-top:1px solid var(--bdr);display:flex;align-items:center;justify-content:center;gap:1.5rem;padding:0 2rem;z-index:10;}
+.cb2{background:var(--bg);border:1px solid var(--bdr);color:var(--txt-dim);width:2.8rem;height:2.8rem;border-radius:8px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.cb2:hover:not(:disabled){background:#f8fafc;color:var(--txt-main)}
+.cb2:disabled{opacity:0.4;cursor:not-allowed}
+.pb{width:3.5rem;height:3.5rem;border-radius:50%;background:var(--blue-hov);border:none;color:#fff;font-size:1.3rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;box-shadow:0 4px 12px rgba(14,165,233,0.25)}
+.pb:hover{background:#0284c7;transform:scale(1.05)}
+#sc{font-size:0.9rem;font-weight:800;color:var(--txt-dim);min-width:70px;text-align:center}
+.pw{flex:1;max-width:400px;height:6px;background:var(--bdr);border-radius:4px;overflow:hidden}
+.pb2{height:100%;background:var(--blue-hov);border-radius:4px;transition:width .45s ease}
+
+/* Responsivo */
+@media (max-width: 900px) {
+  #app {grid-template-columns: 1fr; grid-template-rows: auto auto 45vh auto auto; height: auto;}
+  #sp, #ip { border: none; max-height: 400px; }
+  #cw { min-height: 450px; border-top:1px solid var(--bdr); border-bottom:1px solid var(--bdr);}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="topbar">
+  <div><div class="tb-logo">❄ Simulação 3D</div><div class="tb-sub">Processo de Fabricação Industrial</div></div>
+  <div class="tb-right">
+    <button class="tb-btn" id="exbtn" onclick="toggleExplode()">💥 Vista Explodida</button>
+    <button class="tb-btn on" id="lbbtn" onclick="toggleLabels()">🏷️ Rótulos Inteligentes</button>
+  </div>
+</div>
+<div id="sp"><div class="sp-h">Etapas de Montagem</div><div id="sl"></div></div>
+<div id="cw"><canvas id="cv"></canvas><div id="ovl"></div><div id="exh">Vista Explodida Ativada — Arraste para inspecionar</div></div>
+<div id="ip">
+  <div class="ip-h">Detalhes da Etapa</div>
+  <div id="det"></div>
+  <div class="hb"><strong>🖱️ Dica de Câmera:</strong><br>A câmera gira automaticamente para focar nas peças ativas, mas você pode controlá-la clicando e arrastando.</div>
+</div>
+<div id="ctrl">
+  <button class="cb2" id="pb_prev" onclick="prevS()">◀◀</button>
+  <button class="pb" id="pb_play" onclick="togglePlay()">▶</button>
+  <button class="cb2" id="pb_next" onclick="nextS()">▶▶</button>
+  <span id="sc">1 / 8</span>
+  <div class="pw"><div class="pb2" id="pgb" style="width:12%"></div></div>
+</div>
+</div>
+
+<script>
+// DADOS DAS ETAPAS 
+const STEPS=[
+  {id:0,name:"Estamparia — Carcaça",tag:"Metalurgia",warn:false,
+   desc:"O gabinete ganha forma através de dobras em chapas de aço. A frente permanece aberta para montagem.",
+   parts:[{n:"Gabinete Externo (Aço)",c:"#e2e8f0"},{n:"Base Estrutural",c:"#94a3b8"}],
+   vis:['outer','base'],
+   cam: { cy: 0.5, cx: 0.1, z: 6.5 },
+   lbls: [{ t: "Gabinete Metálico", part: 'outer', lOff: [0.6, 1.0, 0], ox: -120, oy: -60 }]
+  },
+  {id:1,name:"Injeção de Poliuretano",tag:"Isolamento",warn:false,
+   desc:"Espuma rígida de poliuretano (PU) e o liner interno premium escuro formam a camada de isolamento térmico e estético.",
+   parts:[{n:"Liner Interno Dark",c:"#111111"}],
+   vis:['outer','base','foam'],
+   cam: { cy: -0.6, cx: 0.2, z: 6.0 },
+   lbls: [{ t: "Liner Interno Preto", part: 'foam', lOff: [-0.55, 0.5, 0.2], ox: -140, oy: -60 }]
+  },
+  {id:2,name:"Montagem do Compressor",tag:"Motor",warn:false,
+   desc:"O coração da geladeira é instalado na base inferior traseira, com coxins de borracha anti-vibração.",
+   parts:[{n:"Compressor Hermético",c:"#334155"}],
+   vis:['outer','base','foam','comp'],
+   cam: { cy: 3.14, cx: 0.15, z: 5.2 },
+   lbls: [{ t: "Compressor", part: 'comp', lOff: [0, 0.2, 0], ox: 140, oy: -80 }]
+  },
+  {id:3,name:"Circuito de Tubulações",tag:"Troca Térmica",warn:false,
+   desc:"Conexão em cobre do compressor ao condensador (dissipa calor) e ao evaporador interno (gera frio).",
+   parts:[{n:"Tubulação de Cobre",c:"#d97706"},{n:"Condensador Externo",c:"#64748b"}],
+   vis:['outer','base','foam','comp','pipes','cond','eva'],
+   cam: { cy: 2.5, cx: 0.2, z: 6.5 },
+   lbls: [
+     { t: "Condensador", part: 'cond', lOff: [-0.2, 0.5, -0.46], ox: -130, oy: -60 },
+     { t: "Tubo Capilar", part: 'pipes', lOff: [0.3, -0.2, -0.35], ox: 120, oy: 60 }
+   ]
+  },
+  {id:4,name:"Instalação Elétrica",tag:"Controle",warn:false,
+   desc:"A Placa PCB (cérebro eletrônico) é instalada atrás, e a fita LED azul neon destaca o interior escuro.",
+   parts:[{n:"Placa PCB (Verde)",c:"#059669"},{n:"Luz LED Interna",c:"#7dd3fc"}],
+   vis:['outer','base','foam','comp','pipes','cond','eva','elec'],
+   cam: { cy: 1.0, cx: 0.3, z: 6.2 },
+   lbls: [
+     { t: "Placa Eletrônica", part: 'elec', lOff: [0.2, 0.9, -0.45], ox: 140, oy: -40 },
+     { t: "Módulo LED", part: 'elec', lOff: [0, 0.95, 0], ox: -130, oy: -80 }
+   ]
+  },
+  {id:5,name:"Vácuo e Gás Refrigerante",tag:"CRÍTICO",warn:true,
+   desc:"Um cilindro de serviço é conectado. O ar é sugado e o gás R-600a é injetado sob pressão.",
+   parts:[{n:"Cilindro R-600a",c:"#0ea5e9"}],
+   vis:['outer','base','foam','comp','pipes','cond','eva','elec','gas'],
+   cam: { cy: 3.5, cx: 0.2, z: 5.8 },
+   lbls: [{ t: "Injeção de Gás", part: 'gas', lOff: [-0.3, -1.1, -0.3], ox: -150, oy: -40 }]
+  },
+  {id:6,name:"Porta e Prateleiras",tag:"Montagem",warn:false,
+   desc:"Prateleiras de vidro temperado são inseridas. A porta translúcida é alinhada e fixada.",
+   parts:[{n:"Vidro da Porta (Azul Claro)",c:"#7dd3fc"},{n:"Prateleiras (Azul Profundo)",c:"#0ea5e9"}],
+   vis:['outer','base','foam','comp','pipes','cond','eva','elec','door','shelves'],
+   cam: { cy: -0.3, cx: 0.05, z: 6.5 },
+   lbls: [
+     { t: "Porta de Vidro", part: 'door', lOff: [-0.5, 0.2, 0.45], ox: -150, oy: -50 },
+     { t: "Prateleiras", part: 'shelves', lOff: [0, 0.1, 0.2], ox: 130, oy: 40 }
+   ]
+  },
+  {id:7,name:"Acabamento Final",tag:"Finalização",warn:false,
+   desc:"Puxador frontal em inox é parafusado. O produto passa por testes de qualidade finais.",
+   parts:[{n:"Puxador Inox",c:"#f8fafc"}],
+   vis:['outer','base','foam','comp','pipes','cond','eva','elec','door','shelves','handle'],
+   cam: { cy: 0.4, cx: 0.15, z: 7.2 },
+   lbls: [{ t: "Puxador Cromado", part: 'handle', lOff: [0.55, 0.3, 0.49], ox: 120, oy: -60 }]
+  }
+];
+
+// SETUP BÁSICO DO THREE.JS
+const canvas=document.getElementById('cv');
+const wrap=document.getElementById('cw');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(40,1,0.01,100);
+
+function resize(){const W=wrap.clientWidth,H=wrap.clientHeight;renderer.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();}
+resize();window.addEventListener('resize',resize);
+
+// ILUMINAÇÃO REFINADA
+scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+const dL=new THREE.DirectionalLight(0xffffff,1.0);dL.position.set(4,8,5);dL.castShadow=true;scene.add(dL);
+const rL=new THREE.DirectionalLight(0xf8fafc,0.8);rL.position.set(-4,2,-3);scene.add(rL);
+
+// LUZ INTERNA (Ativada junto com o LED)
+const inLight = new THREE.PointLight(0x7dd3fc, 0, 5); 
+inLight.position.set(0, 0.8, 0);
+scene.add(inLight);
+
+// FUNÇÃO PARA MATERIAIS
+function M(c,m,r,t,o,em){
+  const opts={color:c,metalness:m||0.3,roughness:r||0.4};
+  if(t){opts.transparent=true;opts.opacity=o||1; opts.depthWrite = !t;} 
+  if(em){opts.emissive=new THREE.Color(em);opts.emissiveIntensity=1.2;}
+  return new THREE.MeshStandardMaterial(opts);
+}
+
+const pts={};
+function addG(name,group){group.visible=false;scene.add(group);pts[name]=group;return group;}
+
+// --- GABINETE OCO ---
+const outG = new THREE.Group();
+const matOut = M(0xe2e8f0, 0.6, 0.3);
+outG.add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.85), matOut)).children[0].position.set(0, 1.075, 0); 
+outG.add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.85), matOut)).children[1].position.set(0, -1.075, 0); 
+outG.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.1, 0.85), matOut)).children[2].position.set(-0.575, 0, 0); 
+outG.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.1, 0.85), matOut)).children[3].position.set(0.575, 0, 0); 
+outG.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.05), matOut)).children[4].position.set(0, 0, -0.4); 
+addG('outer', outG);
+
+const base=new THREE.Mesh(new THREE.BoxGeometry(1.24,0.08,0.9),M(0x94a3b8,0.6,0.4));
+base.position.y=-1.14; addG('base', base);
+
+// --- LINER INTERNO PRETO (ESPUMA) ---
+const foamG = new THREE.Group();
+// Alterado para um tom muito escuro (#111111) com leve reflexo
+const matFoam = M(0x111111, 0.2, 0.6); 
+foamG.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.75), matFoam)).children[0].position.set(0, 1.025, -0.025);
+foamG.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.75), matFoam)).children[1].position.set(0, -1.025, -0.025);
+foamG.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.0, 0.75), matFoam)).children[2].position.set(-0.525, 0, -0.025);
+foamG.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.0, 0.75), matFoam)).children[3].position.set(0.525, 0, -0.025);
+foamG.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 0.05), matFoam)).children[4].position.set(0, 0, -0.375);
+addG('foam', foamG);
+
+// Compressor
+const cGrp=new THREE.Group();
+const cBody=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.35,16),M(0x334155,0.8,0.3));
+const cTop=new THREE.Mesh(new THREE.SphereGeometry(0.22,16,8,0,Math.PI*2,0,Math.PI/2),M(0x475569,0.7,0.4));
+cTop.position.y=0.175; cGrp.add(cBody,cTop); cGrp.position.set(0.28,-1.5,-0.15);
+addG('comp',cGrp);
+
+// Tubulação
+const pipeMat=M(0xd97706,0.9,0.1);const pGrp=new THREE.Group();
+function pipe(x1,y1,z1,x2,y2,z2){
+  const dir=new THREE.Vector3(x2-x1,y2-y1,z2-z1);const len=dir.length();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,len,8),pipeMat);
+  m.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+  pGrp.add(m);
+}
+pipe(0.28,-1.35,-0.15,0.28,-0.5,-0.35);pipe(0.28,-0.5,-0.35,-0.35,-0.5,-0.35);pipe(-0.35,-0.5,-0.35,-0.35,0.8,-0.35);
+pipe(0.28,-1.35,-0.15,0.5,-1.35,-0.35);pipe(0.5,-1.35,-0.35,0.5,0.8,-0.35);
+addG('pipes',pGrp);
+
+// Condensador e Evaporador
+const condG=new THREE.Group();
+const condMat=M(0x64748b,0.4,0.6);
+for(let i=-0.45;i<=0.45;i+=0.1){const m=new THREE.Mesh(new THREE.BoxGeometry(0.01,1.8,0.04),condMat);m.position.set(i,0,-0.46);condG.add(m);}
+addG('cond',condG);
+
+const eva = new THREE.Mesh(new THREE.BoxGeometry(0.8,0.3,0.05),M(0xe2e8f0,0.7,0.3));
+eva.position.set(0, 0.8, -0.32); addG('eva', eva);
+
+// ELÉTRICA 
+const elG=new THREE.Group();
+const board = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.15, 0.02), M(0x059669, 0.2, 0.8));
+const chip1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.01), M(0x111111, 0.5, 0.5)); chip1.position.set(-0.05, 0, 0.015);
+const chip2 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.04), M(0x38bdf8, 0.5, 0.5)); chip2.rotation.x=Math.PI/2; chip2.position.set(0.06, -0.04, 0.015);
+const pcbGrp = new THREE.Group(); pcbGrp.add(board, chip1, chip2);
+pcbGrp.position.set(0.2, 0.9, -0.45); 
+
+const ledStrip=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.02,0.04),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x7dd3fc,emissiveIntensity:3.0}));
+ledStrip.name = "led_strip"; ledStrip.position.set(0,0.98,0); 
+elG.add(pcbGrp, ledStrip);
+addG('elec',elG);
+
+// CILINDRO DE GÁS
+const gasG = new THREE.Group();
+const gBody = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.4, 16), M(0x0ea5e9, 0.5, 0.3));
+const gTop = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 8, 0, Math.PI*2, 0, Math.PI/2), M(0x0ea5e9, 0.5, 0.3)); gTop.position.y = 0.2;
+const gValve = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.06), M(0xf8fafc, 0.8, 0.2)); gValve.position.y = 0.32;
+const gHose = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.4, 8), M(0x111111, 0.1, 0.9)); 
+gHose.rotation.z = Math.PI/3; gHose.position.set(0.15, 0.2, 0);
+gasG.add(gBody, gTop, gValve, gHose);
+gasG.position.set(-0.3, -1.3, -0.15); 
+addG('gas', gasG);
+
+// --- PORTA DE VIDRO (AZUL CLARO TRANSPARENTE) ---
+const dG=new THREE.Group();
+const fMat = M(0xcbd5e1, 0.8, 0.2); // Frame
+dG.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.2, 0.04), fMat)).children[0].position.set(-0.575, 0, 0);
+dG.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.2, 0.04), fMat)).children[1].position.set(0.575, 0, 0);
+dG.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.04), fMat)).children[2].position.set(0, 1.075, 0);
+dG.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.04), fMat)).children[3].position.set(0, -1.075, 0);
+// Vidro da porta com o azul mais claro (#7dd3fc)
+const dGlass = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.02), M(0x7dd3fc, 0.1, 0.1, true, 0.25)); dGlass.position.z = 0.01;
+dG.add(dGlass);
+dG.position.set(0,0,0.445); 
+addG('door',dG);
+
+// --- PRATELEIRAS DE VIDRO (AZUL MAIS PROFUNDO E VIBRANTE) ---
+const shG=new THREE.Group();
+[-0.4, 0.1, 0.6].forEach(y=>{
+  // Vidro da prateleira com o azul mais profundo (#0ea5e9)
+  const s=new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.015, 0.65), M(0x0ea5e9, 0.2, 0.1, true, 0.45));
+  s.position.set(0, y, 0);
+  // Borda frontal branca de plástico
+  const trim=new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.025, 0.03), M(0xffffff, 0.2, 0.8));
+  trim.position.set(0, y, 0.34);
+  shG.add(s, trim);
+});
+addG('shelves',shG);
+
+// Puxador
+const hG=new THREE.Group();
+const hBar=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,1.3,12),M(0xf8fafc,0.95,0.05));hBar.position.set(0.54,0,0.48);
+const hC1=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,10),M(0xf8fafc,0.95,0.05));hC1.position.set(0.54,0.65,0.48);
+const hC2=hC1.clone();hC2.position.y=-0.65;
+hG.add(hBar,hC1,hC2);addG('handle',hG);
+
+// Vetores para a vista explodida
+const origPos={};Object.entries(pts).forEach(([k,p])=>origPos[k]=p.position.clone());
+const explOff={outer:new THREE.Vector3(0,0,0),base:new THREE.Vector3(0,-0.4,0),foam:new THREE.Vector3(-0.6,0,0),comp:new THREE.Vector3(0.7,-0.5,0),pipes:new THREE.Vector3(0.8,0,0),cond:new THREE.Vector3(0,0,-0.8),eva:new THREE.Vector3(-0.4,0.4,0),elec:new THREE.Vector3(0,0.6,0.4),gas:new THREE.Vector3(-0.8, -0.5, 0),door:new THREE.Vector3(0,0,1.3),shelves:new THREE.Vector3(0.3,0,0.8),handle:new THREE.Vector3(0.9,0,0.6)};
+
+// CONTROLE DE CÂMERA DINÂMICO
+let drag=false, rDrag=false, prevX=0, prevY=0;
+let rotY=0.6, rotX=0.2, zoom=6.5; 
+let tgtCam = {rY: 0.6, rX: 0.2, z: 6.5}; 
+let autoCam = true; 
+
+canvas.addEventListener('mousedown',e=>{drag=true; autoCam=false; rDrag=e.button===2; prevX=e.clientX; prevY=e.clientY;});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('mouseup',()=>drag=false);
+window.addEventListener('mousemove',e=>{
+  if(!drag)return;
+  const dx=e.clientX-prevX, dy=e.clientY-prevY;
+  rotY+=dx*0.007; rotX=Math.max(-1.2,Math.min(1.2,rotX+dy*0.007));
+  prevX=e.clientX; prevY=e.clientY;
+});
+canvas.addEventListener('wheel',e=>{autoCam=false; zoom=Math.max(3,Math.min(12,zoom+e.deltaY*0.006)); e.preventDefault();},{passive:false});
+canvas.addEventListener('touchstart',e=>{drag=true; autoCam=false; prevX=e.touches[0].clientX; prevY=e.touches[0].clientY; e.preventDefault();},{passive:false});
+canvas.addEventListener('touchend',()=>drag=false);
+canvas.addEventListener('touchmove',e=>{
+  if(!drag)return;
+  const dx=e.touches[0].clientX-prevX, dy=e.touches[0].clientY-prevY;
+  rotY+=dx*0.007; rotX=Math.max(-1.2,Math.min(1.2,rotX+dy*0.007));
+  prevX=e.touches[0].clientX; prevY=e.touches[0].clientY; e.preventDefault();
+},{passive:false});
+
+// ESTADOS E NAVEGAÇÃO
+let cur=0, playing=false, timer=null, explode=false, explF=0, tgtExpl=0, showLbls=true;
+let activeLabels = [];
+
+const sl=document.getElementById('sl');
+STEPS.forEach((s,i)=>{
+  const b=document.createElement('button');b.className='sbtn';b.id='sb'+i;b.onclick=()=>go(i);
+  b.innerHTML=`<div class="sn">${i+1}</div><div class="si"><h5>${s.name}</h5><p>${s.tag}</p></div>`;
+  sl.appendChild(b);
+});
+
+function generateLabelsForStep(idx) {
+  const ovl = document.getElementById('ovl');
+  ovl.innerHTML = '<svg id="svg-lines" width="100%" height="100%" style="position:absolute;inset:0;"></svg>';
+  const svg = document.getElementById('svg-lines');
+  
+  const step = STEPS[idx];
+  activeLabels = step.lbls.map(lbl => {
+    const div = document.createElement('div');
+    div.className = 'dyn-lbl'; div.textContent = lbl.t; ovl.appendChild(div);
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('stroke', '#cbd5e1'); line.setAttribute('stroke-width', '1.5'); svg.appendChild(line);
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('r', '3.5'); circle.setAttribute('fill', '#ffffff');
+    circle.setAttribute('stroke', '#94a3b8'); circle.setAttribute('stroke-width', '2'); svg.appendChild(circle);
+
+    return { div, line, circle, ...lbl };
+  });
+}
+
+function go(idx){
+  cur=idx; const s=STEPS[idx];
+  
+  Object.entries(pts).forEach(([k,p])=>p.visible=s.vis.includes(k));
+  
+  document.querySelectorAll('.sbtn').forEach((b,i)=>b.className='sbtn'+(i===idx?' active':i<idx?' done':''));
+  document.getElementById('sb'+idx).scrollIntoView({behavior:'smooth',block:'nearest'});
+  document.getElementById('pgb').style.width=((idx+1)/STEPS.length*100)+'%';
+  document.getElementById('sc').textContent=(idx+1)+' / '+STEPS.length;
+  document.getElementById('pb_prev').disabled=idx===0;
+  document.getElementById('pb_next').disabled=idx===STEPS.length-1;
+  document.getElementById('det').innerHTML=`
+    <span class="stag ${s.warn?'wtag':''}">${s.tag}</span>
+    <h4>${s.name}</h4><p>${s.desc}</p>
+    <div class="pl-h">Materiais em foco</div>
+    ${s.parts.map(p=>`<div class="pi"><div class="pd" style="background:${p.c}; border:1px solid #e2e8f0;"></div><span>${p.n}</span></div>`).join('')}
+  `;
+
+  tgtCam = { rY: s.cam.cy, rX: s.cam.cx, z: s.cam.z };
+  autoCam = true; 
+
+  generateLabelsForStep(idx);
+}
+
+function nextS(){if(cur<STEPS.length-1)go(cur+1);else stop();}
+function prevS(){if(cur>0)go(cur-1);}
+function togglePlay(){playing?stop():start();}
+function start(){playing=true;document.getElementById('pb_play').textContent='⏸';timer=setInterval(()=>cur<STEPS.length-1?nextS():stop(),3800);}
+function stop(){playing=false;document.getElementById('pb_play').textContent='▶';clearInterval(timer);}
+function toggleExplode(){explode=!explode;tgtExpl=explode?1:0;document.getElementById('exbtn').classList.toggle('on',explode);document.getElementById('exh').classList.toggle('show',explode);}
+function toggleLabels(){showLbls=!showLbls;document.getElementById('lbbtn').classList.toggle('on',showLbls);}
+
+// LOOP DE ANIMAÇÃO
+let tick=0;
+const vec = new THREE.Vector3();
+
+function animate(){
+  requestAnimationFrame(animate);tick+=0.015;
+  
+  explF+=(tgtExpl-explF)*0.06;
+  Object.entries(pts).forEach(([k,p])=>{
+    if(!origPos[k])return;
+    const o=explOff[k]||new THREE.Vector3();
+    p.position.lerpVectors(origPos[k],new THREE.Vector3(origPos[k].x+o.x,origPos[k].y+o.y,origPos[k].z+o.z),explF);
+  });
+  
+  if(autoCam) {
+    rotY += (tgtCam.rY - rotY) * 0.05;
+    rotX += (tgtCam.rX - rotX) * 0.05;
+    zoom += (tgtCam.z - zoom) * 0.05;
+  }
+
+  cam.position.x=zoom*Math.sin(rotY)*Math.cos(rotX);
+  cam.position.y=zoom*Math.sin(rotX);
+  cam.position.z=zoom*Math.cos(rotY)*Math.cos(rotX);
+  cam.lookAt(0,0,0); 
+  
+  if(activeLabels) {
+    activeLabels.forEach(al => {
+      const pt = pts[al.part];
+      if(!showLbls || !pt || !pt.visible) {
+        al.div.style.opacity = 0; al.line.style.opacity = 0; al.circle.style.opacity = 0; return;
+      }
+      
+      pt.getWorldPosition(vec);
+      if(al.lOff) vec.add(new THREE.Vector3(al.lOff[0], al.lOff[1], al.lOff[2]));
+
+      vec.project(cam);
+      const px = (vec.x * 0.5 + 0.5) * wrap.clientWidth;
+      const py = (vec.y * -0.5 + 0.5) * wrap.clientHeight;
+
+      const textX = px + al.ox;
+      const textY = py + al.oy;
+
+      const camDiff = Math.abs(rotY - tgtCam.rY) + Math.abs(rotX - tgtCam.rX);
+      const alpha = (autoCam && camDiff > 0.2) ? 0 : 1; 
+
+      al.div.style.opacity = alpha; al.line.style.opacity = alpha; al.circle.style.opacity = alpha;
+      al.div.style.left = textX + 'px'; al.div.style.top = textY + 'px';
+      al.line.setAttribute('x1', px); al.line.setAttribute('y1', py); al.line.setAttribute('x2', textX); al.line.setAttribute('y2', textY);
+      al.circle.setAttribute('cx', px); al.circle.setAttribute('cy', py);
+    });
+  }
+
+  // Animação do LED pulsante
+  if(pts['elec'] && pts['elec'].visible) {
+    const led = pts['elec'].children.find(c => c.name === 'led_strip');
+    if(led) led.material.emissiveIntensity = 2.0 + Math.sin(tick*3)*1.0;
+    // Ilumina a geladeira por dentro com reflexo no interior preto
+    inLight.intensity = 2.5 + Math.sin(tick*3)*1.0; 
+  } else {
+    inLight.intensity = 0;
+  }
+
+  // Animação da Mangueira de Gás
+  if(pts['gas'] && pts['gas'].visible) {
+    const hose = pts['gas'].children[3]; // gHose
+    hose.material.emissive.setHex(0x0ea5e9);
+    hose.material.emissiveIntensity = 0.5 + Math.sin(tick*8)*0.5; // Pulso azul rápido
+  }
+  
+  renderer.render(scene,cam);
+}
+go(0);animate();
+</script>
+</body>
+</html>
